@@ -810,3 +810,11 @@ arc.coroutine.define @Foo(%arg0: i42) {
 ^bb1(%arg1: i42, %arg2: i9001):
   arc.coroutine.halt
 }
+
+// -----
+
+func.func @ContextStateOffsetNegative(%arg0: !arc.context) {
+  // expected-error @below {{attribute 'offset' failed to satisfy constraint: 32-bit signless integer attribute whose value is non-negative}}
+  %0 = arc.context.state_offset %arg0[-1] : !arc.state<i1>
+  return
+}
