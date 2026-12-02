@@ -62,19 +62,19 @@ void AllocateStatePass::runOnOperation() {
     return offset;
   };
 
-  // Allocate storage for the allocations. They are located in the model's body
-  // block, and are placed into the model's storage.
+  // Allocate storage for the allocations. They can only be located in the
+  // model's body block, and are placed into the model's storage.
   Block *block = &modelOp.getBodyBlock();
-  Value storage = block->getArgument(0);
+  Value arcContext = block->getArgument(0);
   OpBuilder builder(modelOp);
-  SmallVector<std::pair<Value, IntegerAttr>> gettersToCreate;
+  SmallVector<std::pair<Value, unsigned>> gettersToCreate;
   for (auto &op : *block) {
     if (isa<AllocStateOp, RootInputOp, RootOutputOp>(&op)) {
       auto result = op.getResult(0);
       unsigned numBytes = cast<StateType>(result.getType()).getByteWidth();
       auto offset = builder.getI32IntegerAttr(allocBytes(numBytes));
       op.setAttr("offset", offset);
-      gettersToCreate.emplace_back(result, offset);
+      gettersToCreate.emplace_back(result, offset.getInt());
       if (insertTraceTaps)
         if (auto allocStateOp = dyn_cast<AllocStateOp>(&op))
           tapNamedState(allocStateOp, offset);
@@ -88,15 +88,17 @@ void AllocateStatePass::runOnOperation() {
       auto offset = builder.getI32IntegerAttr(allocBytes(numBytes));
       memOp->setAttr("offset", offset);
       memOp->setAttr("stride", builder.getI32IntegerAttr(stride));
-      gettersToCreate.emplace_back(memOp, offset);
+      gettersToCreate.emplace_back(memOp, offset.getInt());
     }
   }
 
-  // Replace every use of the allocated state with a local accessor.
+  // Replace every use of the allocated state with a local accessor. The
+  // accessor's offset is relative to the model state behind the context header.
   for (auto [result, offset] : gettersToCreate) {
     for (auto &use : llvm::make_early_inc_range(result.getUses())) {
       ImplicitLocOpBuilder builder(result.getLoc(), use.getOwner());
-      use.set(StorageGetOp::create(builder, result.getType(), storage, offset));
+      use.set(ContextStateOffsetOp::create(builder, result.getType(),
+                                           arcContext, offset - kStateOffset));
     }
   }
 
