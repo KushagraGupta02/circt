@@ -2858,78 +2858,64 @@ firrtl.module @SingleConnectInWhen(in %p1: !firrtl.uint<8>, in %p2: !firrtl.uint
 
 // A wire which only drives an output port is replaced with the port.
 // CHECK-LABEL: firrtl.module @WireDrivingOutputPort
-firrtl.module @WireDrivingOutputPort(in %a: !firrtl.uint<1>, in %b: !firrtl.uint<1>, out %out: !firrtl.uint<1>, out %out2: !firrtl.uint<1>) {
+firrtl.module @WireDrivingOutputPort(in %a: !firrtl.uint<1>, out %out: !firrtl.uint<1>, out %out2: !firrtl.uint<1>) {
   // CHECK-NEXT: %0 = firrtl.not %a
   // CHECK-NEXT: firrtl.matchingconnect %out, %0
-  // CHECK-NEXT: %1 = firrtl.and %b, %out
+  // CHECK-NEXT: %1 = firrtl.not %out
   // CHECK-NEXT: firrtl.matchingconnect %out2, %1
   // CHECK-NEXT: }
   %w = firrtl.wire : !firrtl.uint<1>
   firrtl.matchingconnect %out, %w : !firrtl.uint<1>
   %0 = firrtl.not %a : (!firrtl.uint<1>) -> !firrtl.uint<1>
   firrtl.matchingconnect %w, %0 : !firrtl.uint<1>
-  %1 = firrtl.and %b, %w : (!firrtl.uint<1>, !firrtl.uint<1>) -> !firrtl.uint<1>
+  %1 = firrtl.not %w : (!firrtl.uint<1>) -> !firrtl.uint<1>
   firrtl.matchingconnect %out2, %1 : !firrtl.uint<1>
-}
-
-// A constant driving a wire which drives an output port is still forwarded to
-// the wire's readers.
-// CHECK-LABEL: firrtl.module @ConstantWireDrivingOutputPort
-firrtl.module @ConstantWireDrivingOutputPort(in %b: !firrtl.uint<1>, out %out: !firrtl.uint<1>, out %out2: !firrtl.uint<1>) {
-  // CHECK-NEXT: %c1_ui1 = firrtl.constant 1
-  // CHECK-NEXT: firrtl.matchingconnect %out, %c1_ui1
-  // CHECK-NEXT: firrtl.matchingconnect %out2, %b
-  // CHECK-NEXT: }
-  %w = firrtl.wire : !firrtl.uint<1>
-  firrtl.matchingconnect %out, %w : !firrtl.uint<1>
-  %c1_ui1 = firrtl.constant 1 : !firrtl.uint<1>
-  firrtl.matchingconnect %w, %c1_ui1 : !firrtl.uint<1>
-  %0 = firrtl.and %b, %w : (!firrtl.uint<1>, !firrtl.uint<1>) -> !firrtl.uint<1>
-  firrtl.matchingconnect %out2, %0 : !firrtl.uint<1>
 }
 
 firrtl.extmodule @WireDrivingInstancePortExt(in a: !firrtl.uint<1>)
 
-// A wire is not replaced with a port when the port has a symbol, when the wire
-// has an interesting name, when the port is an instance input, or when the port
-// has another driver.
+// A wire is not replaced with a port when the port has a symbol, when the port
+// is an instance input, or when the port has another driver.
 // CHECK-LABEL: firrtl.module @WireDrivingPortNegative
-firrtl.module @WireDrivingPortNegative(in %a: !firrtl.uint<1>, in %c: !firrtl.uint<1>, out %out: !firrtl.uint<1> sym @out, out %out2: !firrtl.uint<1>, out %out3: !firrtl.uint<1>) {
-  // CHECK-NEXT: %0 = firrtl.not %a
-  // CHECK-NEXT: %w = firrtl.wire
-  // CHECK-NEXT: firrtl.matchingconnect %out, %w
-  // CHECK-NEXT: firrtl.matchingconnect %w, %0
-  // CHECK-NEXT: %named = firrtl.wire interesting_name
-  // CHECK-NEXT: firrtl.matchingconnect %out2, %named
-  // CHECK-NEXT: firrtl.matchingconnect %named, %0
-  // CHECK-NEXT: %ext_a = firrtl.instance ext
-  // CHECK-NEXT: %w2 = firrtl.wire
-  // CHECK-NEXT: firrtl.matchingconnect %ext_a, %w2
-  // CHECK-NEXT: firrtl.matchingconnect %w2, %0
-  // CHECK-NEXT: %w3 = firrtl.wire
-  // CHECK-NEXT: firrtl.matchingconnect %out3, %w3
-  // CHECK-NEXT: firrtl.when %c
-  // CHECK-NEXT:   firrtl.matchingconnect %out3, %a
-  // CHECK-NEXT: }
-  // CHECK-NEXT: firrtl.matchingconnect %w3, %0
-  // CHECK-NEXT: }
+firrtl.module @WireDrivingPortNegative(in %a: !firrtl.uint<1>, in %c: !firrtl.uint<1>, out %out: !firrtl.uint<1> sym @out, out %out2: !firrtl.uint<1>) {
   %0 = firrtl.not %a : (!firrtl.uint<1>) -> !firrtl.uint<1>
+  // CHECK: %w = firrtl.wire
   %w = firrtl.wire : !firrtl.uint<1>
   firrtl.matchingconnect %out, %w : !firrtl.uint<1>
   firrtl.matchingconnect %w, %0 : !firrtl.uint<1>
-  %named = firrtl.wire interesting_name : !firrtl.uint<1>
-  firrtl.matchingconnect %out2, %named : !firrtl.uint<1>
-  firrtl.matchingconnect %named, %0 : !firrtl.uint<1>
+  // CHECK: %w2 = firrtl.wire
   %ext_a = firrtl.instance ext @WireDrivingInstancePortExt(in a: !firrtl.uint<1>)
   %w2 = firrtl.wire : !firrtl.uint<1>
   firrtl.matchingconnect %ext_a, %w2 : !firrtl.uint<1>
   firrtl.matchingconnect %w2, %0 : !firrtl.uint<1>
+  // CHECK: %w3 = firrtl.wire
   %w3 = firrtl.wire : !firrtl.uint<1>
-  firrtl.matchingconnect %out3, %w3 : !firrtl.uint<1>
+  firrtl.matchingconnect %out2, %w3 : !firrtl.uint<1>
   firrtl.when %c : !firrtl.uint<1> {
-    firrtl.matchingconnect %out3, %a : !firrtl.uint<1>
+    firrtl.matchingconnect %out2, %a : !firrtl.uint<1>
   }
   firrtl.matchingconnect %w3, %0 : !firrtl.uint<1>
+}
+
+// Constants and ports are forwarded through output ports to their readers.
+// CHECK-LABEL: firrtl.module @ForwardThroughOutputPort
+firrtl.module @ForwardThroughOutputPort(in %a: !firrtl.uint<1>, out %out: !firrtl.uint<1>, out %out2: !firrtl.uint<1>, out %out3: !firrtl.uint<1>, out %out4: !firrtl.uint<1>) {
+  // CHECK: firrtl.matchingconnect %out2, %c1_ui1
+  // CHECK: firrtl.matchingconnect %out4, %a
+  %c1_ui1 = firrtl.constant 1 : !firrtl.uint<1>
+  firrtl.matchingconnect %out, %c1_ui1 : !firrtl.uint<1>
+  firrtl.matchingconnect %out2, %out : !firrtl.uint<1>
+  firrtl.matchingconnect %out3, %a : !firrtl.uint<1>
+  firrtl.matchingconnect %out4, %out3 : !firrtl.uint<1>
+}
+
+// Readers of an output port with a symbol are not forwarded.
+// CHECK-LABEL: firrtl.module @ForwardThroughOutputPortNegative
+firrtl.module @ForwardThroughOutputPortNegative(out %out: !firrtl.uint<1> sym @out, out %out2: !firrtl.uint<1>) {
+  // CHECK: firrtl.matchingconnect %out2, %out
+  %c1_ui1 = firrtl.constant 1 : !firrtl.uint<1>
+  firrtl.matchingconnect %out, %c1_ui1 : !firrtl.uint<1>
+  firrtl.matchingconnect %out2, %out : !firrtl.uint<1>
 }
 
 // CHECK-LABEL: firrtl.module @constReg

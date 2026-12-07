@@ -2332,6 +2332,12 @@ MatchingConnectOp firrtl::getSingleConnectUserOf(Value value) {
   return connect;
 }
 
+// Return true if a wire or reg can be removed by forwarding through it.
+static bool isRemovableDecl(Operation *decl) {
+  return !hasDontTouch(decl) && AnnotationSet(decl).empty() &&
+         hasDroppableName(decl) && !cast<Forceable>(decl).isForceable();
+}
+
 // Forward simple values through wire's, reg's, and output ports.  Wires and
 // regs are removed.  Output ports must stay, but their readers can read the
 // source directly.
@@ -2343,11 +2349,7 @@ static LogicalResult canonicalizeSingleSetConnect(MatchingConnectOp op,
   Operation *connectedDecl = dest.getDefiningOp();
   if (connectedDecl) {
     // Only support wire and reg for now.
-    if (!isa<WireOp, RegOp>(connectedDecl))
-      return failure();
-    if (hasDontTouch(connectedDecl) || !AnnotationSet(connectedDecl).empty() ||
-        !hasDroppableName(connectedDecl) ||
-        cast<Forceable>(connectedDecl).isForceable())
+    if (!isa<WireOp, RegOp>(connectedDecl) || !isRemovableDecl(connectedDecl))
       return failure();
   } else if (!isa<FModuleOp>(dest.getParentBlock()->getParentOp()) ||
              hasDontTouch(dest)) {
@@ -2417,15 +2419,14 @@ static LogicalResult canonicalizeSingleSetConnect(MatchingConnectOp op,
 // The port must not be dont-touch, since readers move to the port.
 static LogicalResult canonicalizeWireDrivingPort(MatchingConnectOp op,
                                                  PatternRewriter &rewriter) {
-  auto port = op.getDest();
-  if (!isa<BlockArgument>(port) || hasDontTouch(port) ||
-      getSingleConnectUserOf(port) != op)
+  auto port = dyn_cast<BlockArgument>(op.getDest());
+  if (!port || !isa<FModuleOp>(port.getOwner()->getParentOp()) ||
+      hasDontTouch(port) || getSingleConnectUserOf(port) != op)
     return failure();
 
   // The source must be a wire that can be removed.
   auto wire = op.getSrc().getDefiningOp<WireOp>();
-  if (!wire || hasDontTouch(wire) || !AnnotationSet(wire).empty() ||
-      !hasDroppableName(wire) || wire.isForceable())
+  if (!wire || !isRemovableDecl(wire))
     return failure();
 
   // The wire must have one driver.

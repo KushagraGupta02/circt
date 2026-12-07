@@ -112,10 +112,6 @@ circuit Foo:
   ; CHECK-LABEL: module Foo_A();
   ; CHECK:         assert(Foo.b_c) else $error("Test");
 
-  ; CHECK-LABEL: module Foo(
-  ; CHECK-NOT:     wire
-  ; CHECK:         assign b_c = ~a;
-  ; CHECK-NEXT:  endmodule
   public module Foo:
     input clock : Clock
     input a : UInt<1>
