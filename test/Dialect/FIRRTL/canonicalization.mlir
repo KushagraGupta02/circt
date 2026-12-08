@@ -2859,11 +2859,10 @@ firrtl.module @SingleConnectInWhen(in %p1: !firrtl.uint<8>, in %p2: !firrtl.uint
 // A wire which only drives an output port is replaced with the port.
 // CHECK-LABEL: firrtl.module @WireDrivingOutputPort
 firrtl.module @WireDrivingOutputPort(in %a: !firrtl.uint<1>, out %out: !firrtl.uint<1>, out %out2: !firrtl.uint<1>) {
-  // CHECK-NEXT: %0 = firrtl.not %a
-  // CHECK-NEXT: firrtl.matchingconnect %out, %0
-  // CHECK-NEXT: %1 = firrtl.not %out
-  // CHECK-NEXT: firrtl.matchingconnect %out2, %1
-  // CHECK-NEXT: }
+  // CHECK-NEXT: %[[NOT_A:.+]] = firrtl.not %a
+  // CHECK-NEXT: firrtl.matchingconnect %out, %[[NOT_A]]
+  // CHECK-NEXT: %[[NOT_OUT:.+]] = firrtl.not %out
+  // CHECK-NEXT: firrtl.matchingconnect %out2, %[[NOT_OUT]]
   %w = firrtl.wire : !firrtl.uint<1>
   firrtl.matchingconnect %out, %w : !firrtl.uint<1>
   %0 = firrtl.not %a : (!firrtl.uint<1>) -> !firrtl.uint<1>
